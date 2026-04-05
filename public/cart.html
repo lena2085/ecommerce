@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>My Cart</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<div class="cart-container">
+<h2>My Cart</h2>
+
+    <div id="cart-items"></div>
+    <div id="cart-total"></div>
+
+    <button onclick="placeOrder()" class="btn">Place Order</button>
+
+</div>
+
+
+
+<div id="invoice-modal" class="invoice-modal">
+    <div class="invoice-box">
+        <h2>Invoice</h2>
+        <div id="invoice"></div>
+        <button onclick="closeInvoice()" class="btn">Close</button>
+    </div>
+</div>
+
+<div id="payment-modal" class="invoice-modal">
+    <div class="invoice-box">
+        <h2>Select Payment Method</h2>
+
+        <label>
+            <input type="radio" name="payment" value="COD" checked>
+            Cash on Delivery
+        </label><br><br>
+
+        <label>
+            <input type="radio" name="payment" value="ONLINE">
+            Online Payment
+        </label><br><br>
+
+        <button onclick="confirmPayment()" class="btn">
+            Confirm Payment
+        </button>
+    </div>
+</div>
+
+<div id="qr-modal" class="invoice-modal">
+    <div class="invoice-box">
+        <h2>Scan QR to Pay </h2>
+
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://cdpn.io/faven208/fullpage/raMJKPZ">
+<br>
+        <button onclick="finishOrder('ONLINE')" class="btn">
+            I Paid ✔️
+        </button>
+    </div>
+</div>
+
+<div id="order-success" style="display:none; text-align:center; margin-top:30px;">
+    <h2 style="color:green;">✅ Order Placed Successfully!</h2>
+    <p id="payment-method"></p>
+</div>
+
+<script>
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+let container = document.getElementById("cart-items");
+
+function loadCart() {
+
+    container.innerHTML = "";
+    let total = 0;
+
+    fetch("http://localhost:3000/products")
+    .then(res => res.json())
+    .then(products => {
+
+        let updatedCart = [];
+
+        cart.forEach(item => {
+
+            let product = products.find(p => p.product_id === item.id);
+
+            if (!product || product.stock <= 0) return;
+if (!item.quantity) {
+    item.quantity = 1;
+}
+            if (item.quantity > product.stock) {
+                item.quantity = product.stock;
+            }
+
+            updatedCart.push(item);
+
+            total += item.price * item.quantity;
+
+            let div = document.createElement("div");
+
+            div.innerHTML = `
+            <div class="cart-item" style="display:flex; gap:20px; margin-bottom:15px; align-items:center;">
+                
+                <img src="${product.image_url}" 
+     onerror="this.src='https://cdn-icons-png.flaticon.com/512/2748/2748558.png'">
+
+                <div style="flex:1;">
+                    <h3>${product.product_name}</h3>
+                    <p>₹${item.price}</p>
+
+                    <div>
+                        <button onclick="changeQty(${item.id}, -1)">-</button>
+                        <span style="margin:0 10px;">${item.quantity}</span>
+                        <button onclick="changeQty(${item.id}, 1)">+</button>
+                    </div>
+                </div>
+
+               <button onclick="removeItem(${item.id})" class="btn">
+    Remove
+</button>
+            </div>
+            `;
+
+            container.appendChild(div);
+        });
+
+        cart = updatedCart;
+        localStorage.setItem("cart", JSON.stringify(cart));
+
+        document.getElementById("cart-total").innerHTML =
+            `<h3>Total: ₹${total}</h3>`;
+    });
+}
+
+
+// ➕➖ CHANGE QUANTITY
+function changeQty(id, change) {
+
+    let item = cart.find(p => p.id === id);
+
+    if (!item) return;
+
+    item.quantity += change;
+
+    if (item.quantity <= 0) {
+        cart = cart.filter(p => p.id !== id);
+    }
+
+    localStorage.setItem("cart", JSON.stringify(cart));
+    loadCart();
+}
+
+
+// ❌ REMOVE ITEM
+function removeItem(id) {
+    cart = cart.filter(p => p.id !== id);
+    localStorage.setItem("cart", JSON.stringify(cart));
+    loadCart();
+}
+
+
+// 🚀 INITIAL LOAD
+loadCart();
+</script>
+
+<script>
+
+function placeOrder(){
+
+    const cart = JSON.parse(localStorage.getItem("cart")) || [];
+    const customerId = localStorage.getItem("customerId");
+
+    const orderData = {
+        customerId: customerId,
+        cart: cart
+    };
+
+    fetch("/place-order", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(orderData)
+    })
+    .then(res => res.json())
+    .then(data => {
+
+        if (data.success) {
+
+            window.lastOrder = data;
+
+            // 🔥 SHOW INVOICE FIRST (NEW FLOW)
+            loadInvoice(data.orderId);
+
+        } else {
+            console.error(data.error);
+        }
+    });
+}
+function confirmPayment(){
+
+    const method = document.querySelector(
+        "input[name='payment']:checked"
+    ).value;
+
+    document.getElementById("payment-modal").style.display = "none";
+
+    if(method === "ONLINE"){
+        showFakeQR();
+    } else {
+        finishOrder(method);
+    }
+}
+
+function showFakeQR(){
+    document.getElementById("qr-modal").style.display = "flex";
+}
+
+function finishOrder(method){
+
+    document.getElementById("qr-modal").style.display = "none";
+
+    // clear cart
+    localStorage.removeItem("cart");
+
+    // refresh UI
+    cart = [];
+    loadCart();
+
+    // update stock
+    updateStockUI(window.lastOrder.updatedStock);
+
+    // show success
+    showOrderSuccess(method);
+}
+
+
+
+function showOrderSuccess(method){
+
+    const div = document.getElementById("order-success");
+
+    document.getElementById("payment-method").innerText =
+        "Payment Method: " + method;
+
+    div.style.display = "block";
+}
+
+function updateStockUI(updatedStock) {
+
+    updatedStock.forEach(product => {
+
+        // stock text
+        const stockEl = document.querySelector(
+            `.stock[data-id='${product.product_id}']`
+        );
+
+        // button
+        const btn = document.querySelector(
+            `.add-to-cart[data-id='${product.product_id}']`
+        );
+
+        if (stockEl) {
+            stockEl.innerText = "Stock: " + product.stock;
+        }
+
+        // 🔥 OUT OF STOCK HANDLING
+        if (product.stock <= 0) {
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = "Out of Stock";
+                btn.style.backgroundColor = "gray";
+            }
+        }
+    });
+}
+function loadInvoice(orderId){
+
+fetch(`/invoice/${orderId}`)
+.then(res=>res.json())
+.then(data=>{
+
+let container = document.getElementById("invoice");
+container.innerHTML="";
+
+data.forEach(item=>{
+container.innerHTML += `
+<div>
+<h3>${item.product_name}</h3>
+<p>Price: ₹${item.price_at_purchase}</p>
+<p>Total: ₹${item.item_total}</p>
+<p>Qty: ${item.quantity}</p>
+</div>
+`;
+});
+let grandTotal = 0;
+
+data.forEach(item => {
+    grandTotal += Number(item.item_total);
+});
+container.innerHTML += `
+<hr>
+<h3>Total Amount: ₹${grandTotal.toFixed(2)}</h3>
+
+<button onclick="goToPayment()" class="btn">
+    Continue to Pay 💳
+</button>
+`;
+document.getElementById("invoice-modal").style.display="flex";
+
+});
+}
+
+function goToPayment(){
+    document.getElementById("invoice-modal").style.display = "none";
+    document.getElementById("payment-modal").style.display = "flex";
+}
+
+function closeInvoice(){
+    document.getElementById("invoice-modal").style.display = "none";
+}
+
+
+
+</script>
+</body>
+</html>

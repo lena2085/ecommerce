@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Orders</title>
+    <link rel="stylesheet" href="style.css">
+
+    <!-- ✅ FIXED CSS -->
+    <style>
+    .order-card{
+        background:white;
+        padding:20px;
+        border-radius:10px;
+        margin-bottom:20px;
+        box-shadow:0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    .order-header{
+        display:flex;
+        justify-content:space-between;
+        margin-bottom:10px;
+    }
+
+    .order-items{
+        margin-top:10px;
+    }
+
+    .order-item{
+        display:flex;
+        justify-content:space-between;
+        padding:8px 0;
+        border-bottom:1px solid #eee;
+    }
+    </style>
+
+</head>
+
+<body>
+
+<div class="products-container">
+    <h2>My Orders</h2>
+
+    <div id="ordersContainer"></div>
+</div>
+
+<script>
+
+const customerId = localStorage.getItem("customerId");
+
+// 🔥 FETCH ORDERS
+fetch(`http://localhost:3000/my-orders/${customerId}`)
+.then(res => res.json())
+.then(data => {
+
+    const container = document.getElementById("ordersContainer");
+
+    // ✅ EMPTY STATE
+    if (!data || data.length === 0) {
+        container.innerHTML = "<h3>No orders found 😔</h3>";
+        return;
+    }
+
+    // 🔥 GROUP BY ORDER
+    const orders = {};
+
+    data.forEach(item => {
+
+        if (!orders[item.order_id]) {
+            orders[item.order_id] = {
+                date: item.order_date,
+                total: item.total_amount,
+                status: item.status,
+                items: []
+            };
+        }
+
+        orders[item.order_id].items.push(item);
+    });
+
+    // 🔥 DISPLAY ORDERS
+  // 🔥 SORT ORDER IDS (LATEST FIRST)
+const sortedOrderIds = Object.keys(orders).sort((a, b) => b - a);
+
+// 🔥 DISPLAY ORDERS
+for (let orderId of sortedOrderIds) {
+
+    let order = orders[orderId];
+
+        let statusColor = order.status === "Pending" ? "orange" : "green";
+
+        let html = `
+        <div class="order-card">
+
+            <div class="order-header">
+                <h3>Order #${orderId}</h3>
+                <span style="color:${statusColor}; font-weight:bold;">
+                    ${order.status}
+                </span>
+            </div>
+
+            <p>Date: ${new Date(order.date).toLocaleString()}</p>
+            <p><strong>Total: ₹${Number(order.total).toFixed(2)}</strong></p>
+
+            <button onclick="viewInvoice(${orderId})" class="btn">
+                View Invoice
+            </button>
+
+            <div class="order-items">
+        `;
+
+        // 🔥 ITEMS
+        order.items.forEach(item => {
+            html += `
+            <div class="order-item">
+                <span>${item.product_name} (x${item.quantity})</span>
+                <span>₹${Number(item.price_at_purchase).toFixed(2)}</span>
+            </div>
+            `;
+        });
+
+        html += `
+            </div>
+        </div>
+        `;
+
+        container.innerHTML += html;
+    }
+
+})
+.catch(err => {
+    console.error("Error loading orders:", err);
+});
+
+
+// 🔥 VIEW INVOICE
+function viewInvoice(orderId){
+    window.location.href = `invoice.html?orderId=${orderId}`;
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Sign Up</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body class="login-page">
+
+<div class="auth-card">
+
+<img src="logo.png" class="logo-img">
+
+<h2 class="login-title">Emptio</h2>
+<p class="subtitle">Act of Purchasing</p>
+
+<h1>Create Account</h1>
+
+<input type="text" id="name" placeholder="Name"><br><br>
+<input type="email" id="email" placeholder="Email"><br><br>
+<div style="position: relative; width: 100%;">
+  <input type="password" id="password" placeholder="Password" style="width:100%;">
+  
+  <span id="togglePassword" 
+        style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer;">
+        👁️
+  </span>
+</div>
+<div id="password-rules" style="font-size:12px; text-align:left; margin-top:10px;">
+  <p id="rule-length">❌ At least 6 characters</p>
+  <p id="rule-upper">❌ One uppercase letter</p>
+  <p id="rule-lower">❌ One lowercase letter</p>
+  <p id="rule-number">❌ One number</p>
+</div>
+<button class="signup-btn" onclick="signup()">Create Account</button>
+
+<p>Already have an account? <a href="login.html">Login</a></p>
+
+</div>
+
+<script>
+const passwordInput = document.getElementById("password");
+const toggle = document.getElementById("togglePassword");
+
+// ✅ LIVE VALIDATION
+passwordInput.addEventListener("input", () => {
+    const password = passwordInput.value;
+
+    const isLength = password.length >= 6;
+    const hasUpper = /[A-Z]/.test(password);
+    const hasLower = /[a-z]/.test(password);
+    const hasNumber = /\d/.test(password);
+
+    updateRule("rule-length", isLength);
+    updateRule("rule-upper", hasUpper);
+    updateRule("rule-lower", hasLower);
+    updateRule("rule-number", hasNumber);
+});
+
+// ✅ UPDATE RULE UI
+function updateRule(id, condition) {
+    const element = document.getElementById(id);
+
+    const text = element.innerText.slice(2); // remove old emoji
+
+    if (condition) {
+        element.innerHTML = "✅ " + text;
+        element.style.color = "green";
+    } else {
+        element.innerHTML = "❌ " + text;
+        element.style.color = "red";
+    }
+}
+
+// ✅ SHOW / HIDE PASSWORD
+toggle.addEventListener("click", () => {
+    const type = passwordInput.getAttribute("type");
+
+    if (type === "password") {
+        passwordInput.setAttribute("type", "text");
+        toggle.textContent = "🙈";
+    } else {
+        passwordInput.setAttribute("type", "password");
+        toggle.textContent = "👁️";
+    }
+});
+
+// ✅ SIGNUP FUNCTION
+async function signup() {
+    const name = document.getElementById("name").value;
+    const email = document.getElementById("email").value;
+    const password = passwordInput.value;
+
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/;
+
+    if (!passwordRegex.test(password)) {
+        alert("Password must meet all conditions");
+        return;
+    }
+
+    if (!email.endsWith("@gmail.com")) {
+        alert("@gmail.com is required");
+        return;
+    }
+
+    const response = await fetch("/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password })
+    });
+
+    if (response.ok) {
+        alert("Signup successful!");
+        window.location.href = "login.html";
+    } else {
+        alert("Signup failed");
+    }
+}
+</script>
+
+</body>
+</html>

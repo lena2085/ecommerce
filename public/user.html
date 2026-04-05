@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>User Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+
+<style>
+.products {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 20px;
+}
+
+.product-card {
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+</style>
+
+</head>
+
+<body>
+
+<header class="navbar">
+    <h3 class="logo">Emptio</h3>
+
+    <div class="nav-right">
+        <span id="welcome"></span>
+        <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+    </div>
+</header>
+
+<div id="sidebar" class="sidebar">
+    <span class="close-btn" onclick="toggleSidebar()">✕</span>
+
+    
+    <a href="orders.html">Orders</a>
+  
+    <a href="cart.html">My Cart</a>
+    <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="dashboard">
+
+
+<input 
+    type="text" 
+    placeholder="Search products..." 
+    onkeyup="searchProducts(this.value)"
+    style="padding:10px; width:100%; max-width:400px; margin-bottom:20px; border-radius:5px; border:1px solid #ccc;"
+>
+<h3>Categories</h3>
+<div class="categories">
+<div>
+    <button class="btn" onclick="filterProducts(0)">All</button>
+    <button class="btn" onclick="filterProducts(1)">Electronics</button>
+    <button class="btn" onclick="filterProducts(2)">Clothing</button>
+    <button class="btn" onclick="filterProducts(3)">Grocery</button>
+    <button class="btn" onclick="filterProducts(4)">Books</button>
+    <button class="btn" onclick="filterProducts(5)">Beauty</button>
+    <button class="btn" onclick="filterProducts(6)">Home Appliances</button>
+    <button class="btn" onclick="filterProducts(7)">Sports</button>
+    <button class="btn" onclick="filterProducts(8)">Toys</button>
+    <button class="btn" onclick="filterProducts(9)">Stationery</button>
+    <button class="btn" onclick="filterProducts(10)">Health</button>
+</div>
+</div>
+
+<div class="products-section">
+
+<h2>Products</h2>
+
+<!-- 🔥 DYNAMIC PRODUCTS HERE -->
+<div class="products" id="productsGrid"></div>
+
+</div>
+
+</div>
+
+<script>
+// 🔥 SIDEBAR
+function toggleSidebar(){
+    const sidebar = document.getElementById("sidebar");
+
+    if (sidebar.style.right === "0px") {
+        sidebar.style.right = "-250px";
+    } else {
+        sidebar.style.right = "0px";
+    }
+}
+</script>
+
+<script>
+// 🔥 AUTH CHECK
+const role = localStorage.getItem("role");
+const name = localStorage.getItem("name");
+
+if (role !== "user") {
+    window.location.href = "/login.html";
+}
+
+document.getElementById("welcome").innerText = name 
+    ? "Welcome, " + name 
+    : "Welcome";
+</script>
+
+<script>
+// 🔥 GLOBAL PRODUCTS
+let allProducts = [];
+
+// 🔥 FETCH PRODUCTS FROM BACKEND
+fetch("http://localhost:3000/products")
+.then(res => res.json())
+.then(data => {
+    allProducts = data;
+    displayProducts(allProducts);
+});
+
+// 🔥 DISPLAY PRODUCTS
+function displayProducts(products) {
+
+    const container = document.getElementById("productsGrid");
+    container.innerHTML = "";
+
+    products.forEach(product => {
+
+        let button = "";
+        let stockText = "";
+
+        if (product.stock <= 0) {
+            stockText = `<p style="color:red;">Out of Stock</p>`;
+            button = `<button class="btn" disabled style="background:gray;">Out of Stock</button>`;
+        } else {
+            stockText = `<p>Stock: ${product.stock}</p>`;
+           button = `<button class="btn" onclick="addToCart(${product.product_id}, \`${product.product_name}\`, ${product.price})">Add to Cart</button>`;
+          }
+
+        container.innerHTML += `
+        <div class="product-card">
+           <img src="${product.image_url || 'https://cdn-icons-png.flaticon.com/512/2748/2748558.png'}">
+            <h4>${product.product_name}</h4>
+            <p>₹${product.price}</p>
+            ${stockText}
+            ${button}
+        </div>
+        `;
+    });
+}
+
+// 🔥 FILTER PRODUCTS
+function filterProducts(categoryId) {
+
+    if (categoryId === 0) {
+        displayProducts(allProducts);
+        return;
+    }
+
+    const filtered = allProducts.filter(p => p.category_id === categoryId);
+    displayProducts(filtered);
+}
+
+// 🛒 ADD TO CART
+function addToCart(id, name, price) {
+
+    let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+    let existing = cart.find(item => item.id === id);
+
+    if (existing) {
+        existing.quantity = (existing.quantity || 1) + 1;
+    } else {
+        cart.push({
+            id: id,
+            name: name,
+            price: price,
+            quantity: 1
+        });
+    }
+
+    localStorage.setItem("cart", JSON.stringify(cart));
+
+    alert(name + " added to cart 🛒");
+}
+
+function searchProducts(text){
+
+    const filtered = allProducts.filter(product =>
+        product.product_name.toLowerCase().includes(text.toLowerCase())
+    );
+
+    displayProducts(filtered);
+}
+
+function logout() {
+    localStorage.clear();
+    window.location.href = "/login.html";
+}
+</script>
+
+</body>
+</html>

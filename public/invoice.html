@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Invoice</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<h2>Invoice</h2>
+
+<div id="invoice"></div>
+
+<script>
+
+const params = new URLSearchParams(window.location.search);
+const orderId = params.get("orderId");
+
+fetch(`/invoice/${orderId}`)
+.then(res => res.json())
+.then(data => {
+
+let container = document.getElementById("invoice");
+if (!data || data.length === 0) {
+    container.innerHTML = "<p>No invoice found</p>";
+    return;
+}
+container.innerHTML="";
+data.forEach(item => {
+
+container.innerHTML += `
+<div class="invoice-item">
+
+<h3>${item.product_name}</h3>
+
+<p>Price: ₹${item.price_at_purchase}</p>
+
+<p>Quantity: ${item.quantity}</p>
+
+<p>Item Total: ₹${item.item_total}</p>
+
+<p>Status: ${item.status}</p>
+
+<hr>
+
+</div>
+`;
+
+});
+
+container.innerHTML += `
+<h3>Total Amount: ₹${data[0].total_amount}</h3>
+`;
+
+});
+
+
+
+</script>
+
+</body>
+</html>

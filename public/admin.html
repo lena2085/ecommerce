@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+.categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.categories .btn {
+    padding: 8px 12px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+</style>
+</head>
+
+<body>
+
+<header class="navbar">
+    <h3 class="logo">Emptio</h3>
+    <div class="nav-right">
+        <span id="welcome"></span>
+    </div>
+</header>
+
+<div class="dashboard">
+
+<h2>Admin Dashboard</h2>
+
+<!-- 🔹 ADD PRODUCT -->
+<h3>Add New Product</h3>
+
+<input type="text" id="name" placeholder="Product Name">
+<input type="number" id="price" placeholder="Price">
+<input type="number" id="stock" placeholder="Stock">
+
+<select id="category">
+    <option value="">Select Category</option>
+</select>
+
+<button class="btn" onclick="addProduct()">Add Product</button>
+
+<!-- 🔹 UPDATE STOCK -->
+<h3>Update Stock</h3>
+
+<input 
+    type="text" 
+    id="productSearch" 
+    placeholder="Search product..."
+    onkeyup="filterDropdown()"
+>
+
+<select id="productSelect" style="width:100%; margin-top:10px;">
+<option value="">-- Select Product --</option>
+</select>
+
+<input type="number" id="update-stock" placeholder="New Stock">
+
+<button class="btn" onclick="updateStock()">Update Stock</button>
+<button onclick="deleteSelectedProduct()" class="btn">
+    Delete
+</button>
+
+<hr>
+
+<!-- 🔹 VIEW PRODUCTS -->
+ <h3>Categories</h3>
+<div class="categories">
+    <button class="btn" onclick="filterAdminProducts(0)">All</button>
+    <button class="btn" onclick="filterAdminProducts(1)">Electronics</button>
+    <button class="btn" onclick="filterAdminProducts(2)">Clothing</button>
+    <button class="btn" onclick="filterAdminProducts(3)">Grocery</button>
+    <button class="btn" onclick="filterAdminProducts(4)">Books</button>
+    <button class="btn" onclick="filterAdminProducts(5)">Beauty</button>
+    <button class="btn" onclick="filterAdminProducts(6)">Home Appliances</button>
+    <button class="btn" onclick="filterAdminProducts(7)">Sports</button>
+    <button class="btn" onclick="filterAdminProducts(8)">Toys</button>
+    <button class="btn" onclick="filterAdminProducts(9)">Stationery</button>
+    <button class="btn" onclick="filterAdminProducts(10)">Health</button>
+</div>
+<h3>All Products</h3>
+<button class="btn" onclick="loadProducts()">Load Products</button>
+
+<div class="products" id="productList"></div>
+
+<hr>
+
+
+
+</div>
+
+<script>
+// 🔐 AUTH CHECK
+const role = localStorage.getItem("role");
+const name = localStorage.getItem("name");
+
+if (role !== "admin") {
+    window.location.href = "/login.html";
+}
+
+document.getElementById("welcome").innerText = "Welcome " + name;
+
+
+// 🔹 LOAD PRODUCTS (FOR VIEW)
+async function loadProducts() {
+    const response = await fetch("/products");
+   allProducts = await response.json();
+const products = allProducts;
+
+    const list = document.getElementById("productList");
+    list.innerHTML = "";
+
+    products.forEach(product => {
+        const div = document.createElement("div");
+        div.className = "product-card";
+
+        div.innerHTML = `
+            <h4>${product.product_name}</h4>
+            <p>₹${product.price}</p>
+            <p>Stock: ${ product.stock == 0 
+    ? "Out of Stock❌" 
+    : product.stock < 5 
+    ? " Low Stock ⚠️(" + product.stock + ")" 
+    : product.stock}</p>
+            <p>${product.category_name}</p>
+        `;
+
+        list.appendChild(div);
+    });
+}
+
+
+// 🔹 ADD PRODUCT
+async function addProduct() {
+
+    const product_name = document.getElementById("name").value;
+    const price = document.getElementById("price").value;
+    const stock = document.getElementById("stock").value;
+    const category_id = document.getElementById("category").value;
+
+    if (!product_name || !price || !stock || !category_id) {
+        alert("Fill all fields");
+        return;
+    }
+
+    await fetch("/products", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            product_name,
+            price,
+            stock,
+            category_id,
+            role
+        })
+    });
+
+    alert("Product Added ✅");
+    loadProducts();
+}
+
+
+// 🔹 LOAD CATEGORIES
+async function loadCategories() {
+    const res = await fetch("/categories");
+    const categories = await res.json();
+
+    const dropdown = document.getElementById("category");
+
+    categories.forEach(cat => {
+        const option = document.createElement("option");
+        option.value = cat.category_id;
+        option.textContent = cat.category_name;
+        dropdown.appendChild(option);
+    });
+}
+
+loadCategories();
+
+
+// 🔹 SEARCHABLE DROPDOWN (UPDATE STOCK)
+// 🔹 SEARCHABLE DROPDOWN (UPDATE STOCK)
+let allProducts = [];
+
+refreshDropdown();   // ✅ use this instead
+
+
+// 🔹 REFRESH DROPDOWN (ADD THIS)
+async function refreshDropdown(){
+    const res = await fetch("/products");
+    const data = await res.json();
+
+    allProducts = data;
+    displayDropdown(allProducts);
+}
+
+function displayDropdown(products){
+    const dropdown = document.getElementById("productSelect");
+
+    // ✅ Keep default option
+    dropdown.innerHTML = `<option value="">-- Select Product --</option>`;
+
+    products.forEach(product => {
+        dropdown.innerHTML += `
+            <option value="${product.product_id}">
+                ${product.product_name} (Stock: ${product.stock})
+            </option>
+        `;
+    });
+
+    // ✅ Ensure nothing is selected
+    dropdown.value = "";
+}
+
+function filterDropdown(){
+    const text = document.getElementById("productSearch").value.toLowerCase();
+
+    const filtered = allProducts.filter(p =>
+        p.product_name.toLowerCase().includes(text)
+    );
+
+    displayDropdown(filtered);
+}
+
+
+// 🔹 UPDATE STOCK
+async function updateStock() {
+
+    const productId = document.getElementById("productSelect").value;
+    const stock = document.getElementById("update-stock").value;
+
+    if (!productId || !stock) {
+        alert("Select product and enter stock");
+        return;
+    }
+
+    const response = await fetch(`/update-stock/${productId}`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ stock })
+    });
+
+    if (response.ok) {
+        alert("Stock updated ✅");
+        location.reload(); // refresh dropdown + stock
+    }
+}
+
+async function deleteSelectedProduct(){
+
+    const productId = document.getElementById("productSelect").value;
+
+    if(!productId){
+        alert("Select a product first");
+        return;
+    }
+
+    if(!confirm("Are you sure?")) return;
+
+    try {
+        const response = await fetch(`/products/${productId}`, {
+            method: "DELETE"
+        });
+
+        const data = await response.json();
+
+        if(response.ok){
+
+            await refreshDropdown();   // 🔥 FIXED
+            loadProducts();            // update UI
+
+            alert("Deleted successfully 🗑️");
+
+        } else {
+            alert("Delete failed");
+        }
+
+    } catch(err){
+        console.error(err);
+        alert("Server error");
+    }
+}
+
+function filterAdminProducts(categoryId){
+
+    const list = document.getElementById("productList");
+    list.innerHTML = "";
+
+    let filtered = allProducts;
+
+    if(categoryId !== 0){
+        filtered = allProducts.filter(p => p.category_id == categoryId);
+    }
+
+    filtered.forEach(product => {
+        const div = document.createElement("div");
+        div.className = "product-card";
+
+        div.innerHTML = `
+            <h4>${product.product_name}</h4>
+            <p>₹${product.price}</p>
+            <p>Stock: ${product.stock}</p>
+            <p>${product.category_name}</p>
+        `;
+
+        list.appendChild(div);
+    });
+}
+</script>
+
+</body>
+</html>

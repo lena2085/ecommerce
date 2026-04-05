@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Products</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+body{
+    font-family: Arial;
+    background:#f5f5f5;
+}
+
+.products-container{
+    max-width:1000px;
+    margin:auto;
+    padding:40px;
+}
+
+.products-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:20px;
+}
+
+.product-card{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    text-align:center;
+    box-shadow:0 5px 20px rgba(0,0,0,0.15);
+    transition:0.3s;
+}
+
+.product-card:hover{
+    transform:translateY(-5px);
+}
+
+.product-card img{
+    width:150px;
+}
+
+.product-name{
+    font-size:18px;
+    margin:10px 0;
+    font-weight:bold;
+}
+
+.product-price{
+    color:#5C0120;
+    font-weight:bold;
+    margin-bottom:5px;
+}
+
+.stock{
+    font-size:14px;
+    margin-bottom:5px;
+}
+
+.low-stock{
+    color:red;
+    font-size:13px;
+}
+
+.buy-btn{
+    margin-top:10px;
+    background:#5C0120;
+    color:white;
+    border:none;
+    padding:8px 15px;
+    border-radius:5px;
+    cursor:pointer;
+}
+
+.buy-btn:hover{
+    background:#3f0016;
+}
+
+.disabled-btn{
+    background:gray;
+    cursor:not-allowed;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="products-container">
+
+<h1>Products</h1>
+
+<div class="products-grid" id="productsGrid"></div>
+
+</div>
+
+<script>
+
+// 🔥 FETCH PRODUCTS FROM BACKEND
+fetch("http://localhost:3000/products")
+.then(res => res.json())
+.then(data => {
+
+    const container = document.getElementById("productsGrid");
+    container.innerHTML = "";
+
+    data.forEach(product => {
+
+        let button = "";
+        let stockText = "";
+        let warning = "";
+
+        // ✅ STOCK DISPLAY
+        if (product.stock <= 0) {
+            stockText = `<div class="stock" style="color:red;">Out of Stock</div>`;
+            button = `<button class="buy-btn disabled-btn" disabled>Out of Stock</button>`;
+        } 
+        else {
+            stockText = `<div class="stock">Stock: ${product.stock}</div>`;
+
+            // 🔥 PASS STOCK ALSO
+            button = `<button class="buy-btn" onclick="addToCart(${product.product_id}, ${product.price}, ${product.stock})">Add to Cart</button>`;
+
+            // LOW STOCK WARNING
+            if (product.stock < 5) {
+                warning = `<div class="low-stock">Only few left!</div>`;
+            }
+        }
+
+        container.innerHTML += `
+            <div class="product-card">
+                <img src="${product.image_url}" 
+     onerror="this.src='https://cdn-icons-png.flaticon.com/512/2748/2748558.png'">
+                <div class="product-name">${product.product_name}</div>
+                <div class="product-price">₹${Number(product.price)}</div>
+                ${stockText}
+                ${warning}
+                ${button}
+            </div>
+        `;
+    });
+
+})
+.catch(err => {
+    console.error("Error loading products:", err);
+});
+
+
+// 🛒 ADD TO CART FUNCTION
+function addToCart(id, price, stock) {
+
+    // ❌ OUT OF STOCK
+    if (stock <= 0) {
+        alert("Out of Stock ❌");
+        return;
+    }
+
+    let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+    let existing = cart.find(item => item.id === id);
+
+    if (existing) {
+
+        // ❌ Prevent exceeding stock
+        if (existing.quantity >= stock) {
+            alert("No more stock available ⚠️");
+            return;
+        }
+
+        existing.quantity += 1;
+    } 
+    else {
+        cart.push({
+            id: id,
+            price: Number(price),
+            quantity: 1
+        });
+    }
+
+    localStorage.setItem("cart", JSON.stringify(cart));
+}
+
+</script>
+
+</body>
+</html>
